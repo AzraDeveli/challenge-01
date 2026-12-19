@@ -1,8 +1,8 @@
 # AFLA: Kuru incirde aflatoksin şüphesinin UV floresansla uçta tespiti
 
-365 nm UV ışık altında sarı filtrenin arkasından çekilen her kuru incir görüntüsünü T3 Gemstone O1
-üzerinde, tamamı TIDL hızlandırıcısında çalışan bir MobileNetV2 ile "temiz" ya da "şüpheli" olarak
-sınıflandıran, internetsiz çalışan ön ayıklama sistemi.
+365 nm UV ışık altında çekilen her kuru incir görüntüsünde inciri bulan ve "temiz" ya da "şüpheli"
+olarak sınıflandıran, T3 Gemstone O1'in TIDL hızlandırıcısı için derlenmiş bir YOLO26n ile internetsiz
+çalışan ön ayıklama sistemi.
 
 ## Problem ve kullanım senaryosu
 
@@ -33,13 +33,21 @@ elle yapılan UV ön ayıklamasını otomatikleştirir ve şüpheli incirleri an
 | Kart | T3 Gemstone O1 (TI AM67A / J722S, C7x DSP + MMA hızlandırıcı) | — |
 | Kamera | G-TEK X52 720p USB webcam (UVC) | USB 2.0, O1'in USB-A girişi |
 | UV ışık | 365 nm UV-A el feneri | kabine sabit, pil |
-| Optik filtre | Sarı polikarbon cam (UV'yi keser, BGY floresansını geçirir) | kamera önü |
+| Optik filtre | Sarı polikarbon cam tasarımda var; **bu teslimdeki çekimlerde takılı değildi** | kamera önü |
 | Kabin ve tabla | 3D baskı (PETG), iç yüzey mat siyah | — |
 
-![Düzenek](docs/duzenek.jpg)
+![3D baskı mekanik parçalar: kamera kolu, tabla gövdesi, raylar, dişliler](docs/duzenek.jpg)
 
-**Uzaktan erişim ve simüle kamera:** Takımın fiziksel bir O1'i yok; geliştirme ve ölçüm T3'ün
-uzaktan erişim kartlarında yapıldı. Bu kartlara takıma özel çevre birimi bağlanamadığı için kamera
+![Parçaların mat siyah boyanması](docs/parcalar_boya.jpg)
+
+![UV ışık altında tablada bir incir](docs/uv_cekim.jpg)
+
+Bu teslimdeki veri, kamera ile UV fener birbirine sabitlenip incir tablanın üzerindeyken, karanlıkta ve
+filtresiz çekildi. Mekanik parçalar basıldı; otomatik ayırma yapan tam kabin henüz veri çekiminde
+kullanılmadı.
+
+**Uzaktan erişim ve simüle kamera:** Takımın fiziksel bir O1'i yok; kart ölçümü T3'ün
+uzaktan erişim kartlarında yapılır. Bu kartlara takıma özel çevre birimi bağlanamadığı için kamera
 görüntüleri düzenekte kaydedilip karta dosya olarak verildi. T3 Gemstone ekibinin 14.12.2026'da
 forumda verdiği yanıta göre, fiziksel müdahale gerektiren sensör ya da kamera verisi simüle
 edilebilir ve bunun belirtilmesi yeterlidir. Uygulama gerçek kamerayla da aynı kodla çalışır
@@ -61,7 +69,7 @@ sudo bash takimlar/afla/src/kart_kontrol.sh     # ortamı ve TIDLExecutionProvid
 cd takimlar/afla && sudo su
 source /opt/t3-edgeai-env
 python3 src/demo.py --kaynak 0 --pencere                       # USB kamera (/dev/video0)
-python3 src/demo.py --kaynak demo/incirler.mp4 --http 8080      # kayıtlı video, tarayıcıda izle
+python3 src/demo.py --kaynak demo/test_videosu.mp4 --ust-alt --http 8080   # kayıtlı video, tarayıcıda izle
 
 # test-seti/ ile değerlendirme (repo kök dizininden; degerlendir.sh'ı çalıştırır)
 sudo python3 olcum/calistir.py --takim afla
@@ -73,44 +81,48 @@ başına tahminler `tahminler.csv`'dedir.
 
 ## Model
 
-- **Mimari:** MobileNetV2 (torchvision), son katmanı 2 sınıfa değiştirilip tüm ağ ince ayarlandı. Girdi 320×240 RGB (kameranın 4:3 oranı; floresan lekeleri küçük olduğu için 224×224'ten büyük seçildi). Çıkışta Softmax modelin içindedir.
-- **Model biçimi:** ONNX (opset 11, sabit 1×3×240×320 girdi) + TIDL artifacts: `model/artifacts/` 16 bit (varsayılan), `model/artifacts_8bit/` 8 bit (hız karşılaştırması için).
-- **Model dosyaları:** [`model/afla_mnv2.onnx`](model/afla_mnv2.onnx) (8,9 MB), [`model/artifacts/`](model/artifacts), [`model/model_bilgi.json`](model/model_bilgi.json) (sınıflar, normalizasyon, eşik, eğitim geçmişi), [`model/tidl_derleme.json`](model/tidl_derleme.json) ve [`model/tidl_derleme_8bit.json`](model/tidl_derleme_8bit.json) (derleme özeti, nicemleme kaybı).
-- **Görev türü:** İkili görüntü sınıflandırma: `temiz` (0), `supheli` (1). "Şüpheli" = görüntüde BGY floresansı görünüyor.
+- **Mimari:** YOLO26n (Ultralytics, 2,39 M parametre). Girdi 640×480 RGB (karenin ortasından 4:3). Model inciri bulur ve iki sınıfa skor verir; "şüpheli olasılığı" = şüpheli skoru / (şüpheli + temiz skoru). İncir bulunamazsa değerlendirmede güvenli taraf seçilir (şüpheli), demoda "INCIR YOK" yazılır.
+- **Model biçimi:** ONNX (opset 11, sabit 1×3×480×640 girdi, 3 ham çıktı) + TIDL artifacts: `model/artifacts/` (derleme sürüyor, eklenecek; o zamana kadar uygulama aynı ONNX modelini CPU'da çalıştırır).
+- **Model dosyaları:** [`model/afla_yolo26n.onnx`](model/afla_yolo26n.onnx), [`model/afla_yolo26n.pt`](model/afla_yolo26n.pt) (PyTorch ağırlıkları), [`model/model_bilgi.json`](model/model_bilgi.json).
+- **Görev türü:** İkili sınıflandırma: `temiz`, `supheli`. Etiket **incir başınadır**: "şüpheli" = bize aflatoksinli grupta verilen incir, "temiz" = temiz grupta verilen incir. Bu ayrım incir başına laboratuvar ölçümü değildir.
 - **Başarım metriği ve gerekçesi:** **F2 skoru (pozitif sınıf: şüpheli).** İki hata türünün bedeli eşit değildir: kaçırılan bir aflatoksinli incir (yanlış negatif) tüketiciye ve ihracat partisine ulaşır ve partinin tamamının reddine yol açabilir; yanlışlıkla şüpheli ayrılan temiz bir incir (yanlış pozitif) yalnızca ikinci kontrole gider. F2, duyarlılığa (yakalama oranı) kesinlikten 4 kat fazla ağırlık verir ama her inciri "şüpheli" demeyi de cezalandırır; düz doğruluk ise sınıflar dengesiz olduğunda (çoğu incir temizdir) yanıltıcıdır. Karar eşiği doğrulama kümesinde F2'yi en yükseltecek şekilde seçilir. Ek olarak duyarlılık, yanlış ret oranı, kesinlik, F1, dengeli doğruluk ve ROC AUC raporlanır.
-- **Eğitim verisi:** Eğitim 924, doğrulama 192 görüntü (şu anki model yalnızca sentetik veriyle eğitildi; gerçek veri eklenince bu satır güncellenecek).
-  - *Sentetik:* AFLA projesinin fiziksel tabanlı incir oluşturucusu (`sim/tools/synth_dataset.py`, [AFLA reposu](https://github.com/AzraDeveli/AFLA/tree/simulation-synth-dataset)) ile üretilen 220 farklı incirin 6'şar görüntüsü (1.320 görüntü; incir başına %70 eğitim, %15 doğrulama, %15 test). Oluşturucu kabin geometrisini, 365 nm LED'in görünür mor kuyruğunu, sarı filtrenin kanal geçirgenliğini, incir kabuğunun kendi zayıf floresansını, BGY lekelerinin (zayıf / orta / güçlü) ve UV'de parlamayan şeker kabuklarının (zor negatif) görünümünü modeller. Etiket görüntü başınadır: lekenin bu görüntüde görünüp görünmediğini oluşturucu bilir. Görüntülerin %30'u şüphelidir. Örnekler: [`docs/sentetik_ornekler.jpg`](docs/sentetik_ornekler.jpg).
-  - *Gerçek:* AFLA düzeneğinde, test setiyle aynı kamera, mesafe, UV fener ve filtreyle çekilen videolardan alınan kareler (`training/hazirla_gercek.py`).
-  - Lisans: takımın kendi verisi; paylaşılmamıştır.
-- **Test verisi:** `test-seti/` T3 sınıflandırma biçimindedir (`siniflar.txt`, `goruntuler/temiz`, `goruntuler/supheli`). Ayrım **incir başınadır**: bir incirin bütün görüntüleri tek bir kümeye düşer, test setindeki incirleri model eğitimde hiç görmemiştir. Dosya adı verinin kaynağını söyler (`gercek_...` / `sentetik_...`) ve `degerlendir.sh` metrikleri iki alt küme için ayrıca da yazar. Şu anki test seti: 204 görüntü (137 temiz, 67 şüpheli), 34 farklı incir, tamamı sentetik; gerçek incirler eklenecek.
-- **Eğitim süreci:** x86_64 CPU (4 çekirdek), PyTorch 2.x, ImageNet ön eğitimli ağırlıklarla başlayıp 10 epoch tam ince ayar; AdamW, OneCycle öğrenme hızı (en çok 5e-4), sınıf ağırlıklı çapraz entropi, etiket yumuşatma 0,05. Veri artırma: yatay/dikey çevirme, ±20° döndürme, öteleme ve ölçek, parlaklık/kontrast/doygunluk oynaması (UV fener gücü ve pozlama farkları için), hafif bulanıklık. Her epoch sonunda doğrulama F2'si hesaplanır, en iyi epoch saklanır. Betikler: [`training/`](training).
-- **Hızlandırıcıya derleme:** TI edgeai-tidl-tools **11_00_06_00** (AM67A, Processor SDK 11.0 ile uyumlu), ONNX Runtime `TIDLCompilationProvider`, x86_64 Ubuntu üzerinde. Eğitim kümesinden 40 kalibrasyon görüntüsü, `accuracy_level=1`, 5 kalibrasyon yinelemesi. Derleme ardından x86 üzerindeki TIDL öykünmesiyle nicemlenmiş ağ float ağla test setinde karşılaştırıldı: **8 bit** nicemleme sınıflamayı (ROC AUC 1,00) korudu ama olasılıkları kaydırdı ve eşikteki kararların %47'sini değiştirdi (F2 0,985 → 0,770); **16 bit** float modelle kararların %99,5'inde aynı (F2 0,982, olasılık farkı ort. 0,0035). Jüri değerlendirmesinde doğruluk ana ölçüt olduğu için **16 bit varsayılan** seçildi; 8 bit derleme hız karşılaştırması için pakette (`--artifacts artifacts_8bit`). Betik: [`training/tidl_derle.py`](training/tidl_derle.py).
-- **Hızlandırıcıda / CPU'da çalışan kısım:** Ağın **tamamı** C7x DSP + MMA üzerinde, tek bir TIDL alt grafında çalışır: ONNX Runtime grafındaki 101 düğümün 101'i (Conv, derinlemesine ayrık Conv, Clip/ReLU6, Add, GlobalAveragePool, Flatten, Gemm, Softmax); alt grafın girişi modelin girişi (`girdi`), çıkışı modelin çıkışıdır (`olasilik`). CPU'da (Cortex-A53) yalnızca görüntünün okunması, 4:3 kırpma ve 320×240'a küçültme, normalizasyon (OpenCV/numpy) ve eşikle karar kalır.
-- **Hazır model kullanıldıysa:** Başlangıç ağırlıkları torchvision MobileNetV2 ImageNet-1K (`IMAGENET1K_V1`, BSD-3-Clause). Model takım verisiyle ince ayarlanmıştır; sınıflandırma katmanı sıfırdan eğitilmiştir.
+- **Eğitim verisi:** Takımın çektiği **gerçek** UV videolarından seçilmiş 1280×720 kareler; sentetik görüntü kullanılmadı. 31 incir: eğitim 200 fotoğraf (25 incir), doğrulama 48 fotoğraf (6 incir). Her incirin üst ve alt yüzünden 4'er kare, incir başına bir kutu. Veri paylaşılmamıştır, takımın kendi verisidir.
+- **Test verisi:** `test-seti/` T3 sınıflandırma biçimindedir: 64 gerçek fotoğraf, 8 incir (4 temiz, 4 şüpheli). Ayrım **incir başınadır**; bu incirlerin hiçbir karesi eğitimde, doğrulamada ya da TIDL kalibrasyonunda kullanılmadı. Dosya adı `gercek_<sınıf>_<incir>_<yüz>_<kare>` biçimindedir. Lekesi temiz gruba uymayan bir incir (T16) bütün kümelerden çıkarıldı.
+- **Eğitim süreci:** COCO ön eğitimli `yolo26n.pt`, 150 epoch, 640 piksel, batch 16, RTX 4050. Sınıf bilgisi renkte olduğu için ton artırması çok düşük (0,005); aflatoksinli çekimlerin zemini daha koyu olduğundan parlaklık artırması yüksek (0,6); 180° döndürme ve çevirme. En iyi epoch doğrulama kümesinde seçildi; karar eşiği 0,5'te bırakıldı, test setine göre ayarlanmadı. Betikler: [`training/`](training).
+- **Model neden değişti:** Önceki sürüm yalnızca sentetik görüntüyle eğitilmiş bir MobileNetV2 idi; gerçek fotoğraflarda her inciri "şüpheli" buldu. Aynı MobileNetV2'yi gerçek fotoğraflarla yeniden eğittiğimizde test skoru iyi göründü, ama incir görüntüden silindiğinde de 64 fotoğrafın 60'ında aynı cevabı verdi: inciri değil zemini öğrenmişti. YOLO26n aynı sınamada, incir silinince 64 fotoğrafın 48'inde hiç incir bulmadı. Zeminler iki sınıf arasında değiştirilince 32 şüpheli fotoğrafın 32'sini yine yakaladı, 32 temiz fotoğrafın 19'unu doğru bildi ([`training/zemin_sinamasi.py`](training/zemin_sinamasi.py)). Eski betikler [`training/onceki_mobilenetv2/`](training/onceki_mobilenetv2) altındadır.
+- **Hızlandırıcıya derleme:** TI edgeai-tidl-tools **11_00_06_00** (AM67A), eğitim kümesinden 20 kalibrasyon görüntüsü, 3 yineleme, `accuracy_level=1`. TIDL'in desteklemediği 5×5 MaxPool, birebir aynı sonucu veren iki 3×3 MaxPool ile değiştirildi. Derlenmiş dosyalar ve nicemleme kaybı derleme bitince eklenecek. Betikler: [`training/disa_aktar.py`](training/disa_aktar.py), [`training/tidl_derle.py`](training/tidl_derle.py).
+- **Hızlandırıcıda / CPU'da çalışan kısım:** Derleyici ONNX Runtime grafındaki 363 düğümün 363'ünü tek bir TIDL alt grafında C7x DSP + MMA'ya ayırdı. CPU'da (Cortex-A53) görüntünün okunması, kırpma ve küçültme, 0–1 ölçekleme ve üç ham çıktıdan en güçlü tespitin seçilmesi kalır.
+- **Hazır model kullanıldıysa:** Başlangıç ağırlıkları Ultralytics YOLO26n (COCO), **AGPL-3.0**. Takım verisiyle ince ayarlandı.
 
 ## Sonuçlar
 
-[doldurulacak: `sudo python3 olcum/calistir.py --takim afla` çıktısı, uzak O1 kartında]
+**Kart sonuçları henüz ölçülmedi.** `sudo python3 olcum/calistir.py --takim afla` uzak O1 kartında çalıştırılınca
+F2, FPS ve gecikme buraya yazılacak.
 
-| | Değer |
+Kart öncesi doğrulama (PC, `degerlendir.sh`'ın çağırdığı `src/degerlendir.py`, 64 gerçek test fotoğrafı):
+
+| | Float model (PC, CPU) |
 |---|---|
-| F2 (şüpheli) | |
-| FPS | |
-| Gecikme ortalama / p95 (ms) | |
+| F2 (şüpheli) | 0,941 |
+| Duyarlılık | 1,00 (32/32) |
+| Yanlış ret | %31 (10/32) |
+| Doğruluk | %84 (54/64) |
+| ROC AUC | 0,984 |
 
-Kart öncesi doğrulama (x86 üzerinde TIDL öykünmesi, aynı `degerlendir.sh`, 204 sentetik test görüntüsü):
-16 bit TIDL ile F2 0,982, duyarlılık 1,00 (67 şüphelinin 67'si yakalandı), yanlış ret oranı %4,4
-(137 temizden 6'sı), ROC AUC 1,00; float CPU modeliyle kararların %99,5'i aynı. Öykünmedeki süreler
-kartı temsil etmez; FPS ve gecikme kartta ölçülecek.
+Demo videosundaki aynı 8 incirde (kare çoğunluğuyla, float model) 4 şüphelinin 4'ü yakalandı, 4 temizin 3'ü temiz
+bulundu; yanlış alarm T15'tir.
+
+**Sınırlar:** Test seti yalnızca 8 incirdir ve aynı incirin kareleri birbirine benzer, bu yüzden skorlar kaba bir
+göstergedir. Yanlış alarmların çoğu tek bir temiz incirden (T15) gelir. Bütün çekimler tek kamera, tek fener ve tek oturumdandır.
 
 ## Demo videosu
 
-[doldurulacak: YouTube bağlantısı]
+Bağlantı, kart üzerindeki çekimden sonra eklenecek.
 
-Video uzak masaüstünde, O1 üzerinde çalışan `src/demo.py`'nin kesintisiz ekran kaydıdır. Girdi,
-AFLA düzeneğinde çekilmiş ve eğitimde **kullanılmamış** incirlerin UV videosudur; kare üstünde
-"SIMULE KAMERA" yazısı, sınıf, şüpheli olasılığı, çıkarım süresi ve FPS görünür. Videonun başında
-`kart_kontrol.sh` çıktısı (kart modeli, TIDLExecutionProvider) gösterilir.
+Video uzak masaüstünde, O1 üzerinde çalışan `src/demo.py`'nin kesintisiz ekran kaydı olacak. Girdi
+[`demo/test_videosu.mp4`](demo/test_videosu.mp4): eğitimde **kullanılmamış** 8 incirin gerçek UV videosu (42 sn). Kare üstünde
+"SIMULE KAMERA" yazısı, cihaz adı, sınıf, şüpheli olasılığı, çıkarım süresi ve FPS görünür. Doğru cevaplar:
+[`demo/README.md`](demo/README.md).
 
 ## Bu yarışmadaki katkı
 
@@ -123,14 +135,14 @@ sentetik incir oluşturucusu.
 Bu yarışma süresinde yapılanlar:
 
 - Görevin, T3 test seti biçimine ve jüri ölçümüne uygun **görüntü sınıflandırmaya** dönüştürülmesi ve metriğin (F2) seçilmesi,
-- **Modelin eğitilmesi:** MobileNetV2 ince ayarı, eşik seçimi, ONNX'e aktarma (UNO Q sürümünde eğitilmiş model yoktu),
-- **TIDL'e uyarlama:** edgeai-tidl-tools ile 8 bit derleme, ağın tamamının hızlandırıcıda çalıştığının doğrulanması, nicemleme kaybının ölçülmesi, TIDL/CPU karşılaştırması,
-- O1 için değerlendirme betiği, canlı demo uygulaması ve kart kontrol betiği,
-- Gerçek verinin toplanması ve incir başına ayrılmış test seti.
+- **Gerçek verinin toplanması:** 40 incirin UV altında üst ve alt yüz videoları, incir başına ayrılmış eğitim/doğrulama/test kümeleri,
+- **Modelin eğitilmesi:** YOLO26n ince ayarı, zemin ezberi sınaması, ONNX'e aktarma (UNO Q sürümünde eğitilmiş model yoktu),
+- **TIDL'e uyarlama:** edgeai-tidl-tools ile derleme, ağın tamamının hızlandırıcıya ayrıldığının doğrulanması, nicemleme kaybının ölçülmesi,
+- O1 için değerlendirme betiği, canlı demo uygulaması ve kart kontrol betiği.
 
 ## Kullanılan yapay zekâ araçları
 
-- **Claude (Anthropic, Claude Code):** `src/` ve `training/` altındaki kodun ve TIDL derleme akışının yazılması, kuralların ve TI dokümantasyonunun incelenmesi, bu README'nin taslağı. Çıktılar takım tarafından okunup kartta denendi.
+- **Claude (Anthropic, Claude Code):** `src/` ve `training/` altındaki kodun ve TIDL derleme akışının yazılması, modelin eğitilip sınanması, kuralların ve TI dokümantasyonunun incelenmesi, bu README'nin taslağı. Kod PC'de denendi; kart denemesi henüz yapılmadı.
 
 ## Takım ve lisans
 
@@ -139,4 +151,4 @@ Bu yarışma süresinde yapılanlar:
 - **Üyeler:** alihaydarsucu, msake592
 - **Danışman:** yok
 - **Lisans:** Bu repodaki çalışmalar referans repodaki lisans koşullarına tabidir; [LICENSE](LICENSE) dosyasına bakın.
-- **Üçüncü taraf model, veri seti ve kütüphaneler:** torchvision MobileNetV2 ImageNet-1K ağırlıkları (BSD-3-Clause), PyTorch (BSD-3-Clause), ONNX / ONNX Runtime (Apache-2.0 / MIT), TI edgeai-tidl-tools ve TIDL (TI lisansı, BSD-3-Clause), OpenCV (Apache-2.0), NumPy (BSD-3-Clause). Sentetik veri AFLA reposundaki takımın kendi oluşturucusuyla üretildi (MIT).
+- **Üçüncü taraf model, veri seti ve kütüphaneler:** **Ultralytics YOLO26 (AGPL-3.0):** `model/` altındaki eğitilmiş ağırlıklar ve bunlardan üretilen ONNX / TIDL dosyaları ile `training/` altında Ultralytics kullanan betikler (`egit.py`, `disa_aktar.py`, `zemin_sinamasi.py`) AGPL-3.0 koşullarına tabidir ([lisans metni](https://www.gnu.org/licenses/agpl-3.0.html)); takımın diğer kodu referans reponun lisansındadır. Kartta çalışan kod Ultralytics paketini kullanmaz. Diğerleri: PyTorch (BSD-3-Clause), ONNX / ONNX Runtime (Apache-2.0 / MIT), TI edgeai-tidl-tools ve TIDL (TI lisansı, BSD-3-Clause), OpenCV (Apache-2.0), NumPy (BSD-3-Clause). Önceki sürüm: torchvision MobileNetV2 (BSD-3-Clause).
