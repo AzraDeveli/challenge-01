@@ -144,6 +144,12 @@ Bu yarışma süresinde yapılanlar:
 
 - **Claude (Anthropic, Claude Code):** `src/` ve `training/` altındaki kodun ve TIDL derleme akışının yazılması, modelin eğitilip sınanması, kuralların ve TI dokümantasyonunun incelenmesi, bu README'nin taslağı. Kod PC'de denendi; kart denemesi henüz yapılmadı.
 
+## Teşekkür
+
+Veri setimizi oluşturabilmemiz için örnek incirleri gönderen T.C. Tarım ve Orman Bakanlığı **İncir Araştırma
+Enstitüsü Müdürlüğü**'ne ve enstitüde görev yapan, projemize destek olan bilgisayar yüksek mühendisi ile gıda
+yüksek mühendisine teşekkür ederiz.
+
 ## Takım ve lisans
 
 - **Takım:** AFLA
