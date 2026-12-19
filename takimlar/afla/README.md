@@ -126,17 +126,13 @@ Video uzak masaüstünde, O1 üzerinde çalışan `src/demo.py`'nin kesintisiz e
 
 ## Bu yarışmadaki katkı
 
-AFLA, Arduino UNO Q ile geliştirilen bir ön ayıklama ünitesi olarak başladı
-([AFLA reposu](https://github.com/AzraDeveli/AFLA), Robotistan Arduino UNO Q yarışması). Bu yarışma
-öncesinde var olanlar: UNO Q'nun mikrodenetleyici yazılımı (bant, LED strobe, tabla), Linux tarafında
-klasik görüntü işleme dedektörü ve henüz eğitilmemiş bir YOLO modeli için yer, Gazebo simülasyonu ve
-sentetik incir oluşturucusu.
+AFLA'nın mekanik tasarımı, Gazebo simülasyonu ve klasik görüntü işleme yazılımı, takımın daha önce başlattığı kuru
+incir ayıklama çalışmasına dayanır ([AFLA reposu](https://github.com/AzraDeveli/AFLA)). Yapay zekâ modeli ve O1 uygulaması
+bu yarışma için geliştirildi:
 
-Bu yarışma süresinde yapılanlar:
-
-- Görevin, T3 test seti biçimine ve jüri ölçümüne uygun **görüntü sınıflandırmaya** dönüştürülmesi ve metriğin (F2) seçilmesi,
+- **Görev tanımı:** T3 test seti biçimine uygun görüntü sınıflandırma ve başarım metriği olarak F2,
 - **Gerçek verinin toplanması:** 40 incirin UV altında üst ve alt yüz videoları, incir başına ayrılmış eğitim/doğrulama/test kümeleri,
-- **Modelin eğitilmesi:** YOLO26n ince ayarı, zemin ezberi sınaması, ONNX'e aktarma (UNO Q sürümünde eğitilmiş model yoktu),
+- **Modelin eğitilmesi:** YOLO26n ince ayarı, modelin zemine değil incire baktığının sınanması, ONNX'e aktarma,
 - **TIDL'e uyarlama:** edgeai-tidl-tools ile derleme, ağın tamamının hızlandırıcıya ayrıldığının doğrulanması, nicemleme kaybının ölçülmesi,
 - O1 için değerlendirme betiği, canlı demo uygulaması ve kart kontrol betiği.
 
