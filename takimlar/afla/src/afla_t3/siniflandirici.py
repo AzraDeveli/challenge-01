@@ -1,8 +1,8 @@
 """AFLA incir sınıflandırıcısı.
 
-UV (365 nm) ışık altında, sarı uzun dalga geçiren filtrenin arkasından çekilmiş tek bir incir
-görüntüsünü "temiz" ya da "supheli" (aflatoksin şüphesi: parlak yeşilimsi-sarı / BGY floresans)
-olarak sınıflandırır.
+UV (365 nm) ışık altında çekilmiş tek bir incir görüntüsünü "temiz" ya da "supheli" (aflatoksin
+şüphesi) olarak sınıflandırır. Model bir YOLO26n dedektörüdür: inciri bulur ve sınıfını verir; karar
+en güçlü tespitin iki sınıf skorundan çıkar.
 
 Çıkarım ONNX Runtime ile yapılır. Kartta TI'ın TIDLExecutionProvider'ı varsa ve model/artifacts/
 klasöründe bu model için derlenmiş TIDL dosyaları bulunuyorsa model O1'in C7x DSP + MMA
@@ -43,7 +43,8 @@ class Tahmin:
     sinif: str              # "temiz" ya da "supheli"
     p_supheli: float        # modelin "supheli" olasılığı (0..1)
     on_isleme_ms: float     # yeniden boyutlandırma + normalizasyon (CPU)
-    cikarim_ms: float       # yalnızca model (TIDL ya da CPU)
+    cikarim_ms: float       # model (TIDL ya da CPU) + çıktının çözülmesi
+    kutu: tuple[int, int, int, int] | None = None  # incirin girdi karesindeki yeri; None = incir bulunamadı
 
     @property
     def toplam_ms(self) -> float:
@@ -64,6 +65,7 @@ class Siniflandirici:
         self.ortalama = np.array(bilgi["ortalama"], np.float32).reshape(3, 1, 1)
         self.std = np.array(bilgi["std"], np.float32).reshape(3, 1, 1)
         self.esik = float(bilgi["supheli_esigi"])
+        self.en_az_guven = float(bilgi["en_az_guven"])
         onnx_yolu = str(model_dizini / bilgi["onnx"])
         # artifacts/ = 16 bit TIDL derlemesi (varsayılan), artifacts_8bit/ = karşılaştırma için 8 bit
         artifacts = model_dizini / artifacts
@@ -94,7 +96,7 @@ class Siniflandirici:
 
     # ------------------------------------------------------------------ ön işleme
     def on_isle(self, bgr: np.ndarray) -> np.ndarray:
-        """BGR uint8 kare -> 1x3xHxW float32 (RGB, ImageNet normalizasyonu)."""
+        """BGR uint8 kare -> 1x3xHxW float32 (RGB, 0..1; normalizasyon model_bilgi.json'dan)."""
         kare = ortadan_kirp(bgr, self.genislik / self.yukseklik)
         kare = cv2.resize(kare, (self.genislik, self.yukseklik), interpolation=cv2.INTER_AREA)
         kare = cv2.cvtColor(kare, cv2.COLOR_BGR2RGB)
@@ -103,21 +105,40 @@ class Siniflandirici:
         return x[np.newaxis]
 
     # ------------------------------------------------------------------ çıkarım
-    def olasiliklar(self, girdi: np.ndarray) -> np.ndarray:
-        return self.oturum.run(None, {self.girdi_adi: girdi})[0][0]
+    def tespit(self, girdi: np.ndarray) -> tuple[float, tuple[float, float, float, float] | None]:
+        """(şüpheli olasılığı, model girdisindeki kutu). Her çıktı 1x6xHxW: sol, üst, sağ, alt
+        uzaklıkları (hücre birimi) ve iki sınıfın logit'i."""
+        en_iyi = None
+        sinif_skoru = np.zeros(len(self.siniflar))
+        for c in self.oturum.run(None, {self.girdi_adi: girdi}):
+            skor = 1 / (1 + np.exp(-c[0, 4:].astype(np.float64)))
+            sinif_skoru = np.maximum(sinif_skoru, skor.max(axis=(1, 2)))
+            _, y, x = np.unravel_index(skor.argmax(), skor.shape)
+            if en_iyi is None or skor.max() > en_iyi[0]:
+                adim = self.genislik / c.shape[3]
+                sol, ust, sag, alt = c[0, :4, y, x]
+                en_iyi = (skor.max(), ((x + .5 - sol) * adim, (y + .5 - ust) * adim,
+                                       (x + .5 + sag) * adim, (y + .5 + alt) * adim))
+        p = float(sinif_skoru[self.supheli_no] / max(sinif_skoru.sum(), 1e-9))
+        return p, en_iyi[1] if en_iyi[0] >= self.en_az_guven else None
 
     def tahmin(self, bgr: np.ndarray) -> Tahmin:
         t0 = time.perf_counter()
         girdi = self.on_isle(bgr)
         t1 = time.perf_counter()
-        p = self.olasiliklar(girdi)
+        p_supheli, kutu = self.tespit(girdi)
         t2 = time.perf_counter()
-        p_supheli = float(p[self.supheli_no])
-        sinif = "supheli" if p_supheli >= self.esik else "temiz"
-        return Tahmin(sinif, p_supheli, (t1 - t0) * 1000, (t2 - t1) * 1000)
+        if kutu is not None:  # model girdisinden asıl kareye
+            h, w = bgr.shape[:2]
+            olcek = min(w / self.genislik, h / self.yukseklik)
+            x0, y0 = (w - self.genislik * olcek) / 2, (h - self.yukseklik * olcek) / 2
+            kutu = tuple(int(round(v * olcek + k)) for v, k in zip(kutu, (x0, y0, x0, y0)))
+        # incir bulunamadıysa güvenli taraf: ikinci kontrole gitsin
+        sinif = "supheli" if kutu is None or p_supheli >= self.esik else "temiz"
+        return Tahmin(sinif, p_supheli, (t1 - t0) * 1000, (t2 - t1) * 1000, kutu)
 
     def isin(self, tekrar: int = 5) -> None:
         """İlk çalıştırmalar (TIDL'in belleği hazırlaması) ölçüme girmesin."""
         sahte = np.zeros((1, 3, self.yukseklik, self.genislik), np.float32)
         for _ in range(tekrar):
-            self.olasiliklar(sahte)
+            self.tespit(sahte)
