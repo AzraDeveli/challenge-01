@@ -1,188 +1,80 @@
 #!/usr/bin/env python3
-"""AFLA sınıflandırıcısını eğitir ve ONNX olarak dışa aktarır.
+# Ultralytics (AGPL-3.0) kullandığı için bu dosya AGPL-3.0 koşullarına tabidir.
+"""YOLO26n'i gerçek UV incir fotoğraflarıyla eğitir ve ayrılmış 8 incirde ölçer.
 
-Model: torchvision MobileNetV2 (ImageNet ön eğitimli), son katmanı 2 sınıfa (temiz, supheli)
-değiştirilip tüm ağ ince ayarlanır. Girdi 320x240 RGB (4:3, kameranın en-boy oranı; floresan
-lekeleri küçük olduğu için 224x224'ten büyük tutuldu).
+CALISMA klasöründe roboflow/{train,valid,test}/ (PNG + Pascal VOC XML, incir başına ayrılmış) beklenir.
 
-Veri klasörü (hazirla_*.py betikleri üretir):
-    <veri>/train/{temiz,supheli}/*.jpg
-    <veri>/valid/{temiz,supheli}/*.jpg
-
-Doğrulama setinde her epoch'ta F2 hesaplanır; en iyi epoch'un ağırlıkları ve F2'yi en yükselten
-"supheli" eşiği saklanır. Çıktılar:
-    <cikti>/afla_mnv2.onnx      Softmax dahil, sabit 1x3x240x320 girdi, opset 11
-    <cikti>/model_bilgi.json    sınıflar, girdi boyutu, normalizasyon, eşik, eğitim özeti
-    <cikti>/afla_mnv2.pt        PyTorch ağırlıkları (yeniden eğitim için)
-
-Örnek:
-    python3 training/egit.py --veri veri --cikti model --epoch 12
+    python3 training/egit.py CALISMA          eğit + ölç
+    python3 training/egit.py CALISMA olc      yalnızca ölç
 """
-from __future__ import annotations
-
-import argparse
-import json
-import random
 import sys
-import time
+import xml.etree.ElementTree as ET
+from collections import defaultdict
 from pathlib import Path
 
-import numpy as np
-import torch
-import torch.nn as nn
-from PIL import Image, ImageFilter
-from torch.utils.data import DataLoader, Dataset
-from torchvision import models, transforms
+from ultralytics import YOLO
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from afla_t3 import metrikler  # noqa: E402
-
-SINIFLAR = ["temiz", "supheli"]
-W, H = 320, 240
-ORTALAMA, STD = [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]
+BURASI = Path(sys.argv[1]).resolve()
+KAYNAK = BURASI / "roboflow"
+VERI = BURASI / "veri"
+SINIFLAR = ["aflatoksinli", "temiz"]
+EN_IYI = BURASI / "kosular" / "yolo26n" / "weights" / "best.pt"
 
 
-class Bulanik:
-    """Odak kayması / hareket için hafif bulanıklık."""
-
-    def __call__(self, img):
-        return img.filter(ImageFilter.GaussianBlur(random.uniform(0.1, 1.2))) if random.random() < 0.3 else img
-
-
-class Klasor(Dataset):
-    def __init__(self, kok: Path, egitim: bool):
-        self.ornekler = [(p, i) for i, s in enumerate(SINIFLAR)
-                         for p in sorted((kok / s).glob("*")) if p.suffix.lower() in (".jpg", ".jpeg", ".png")]
-        if egitim:
-            self.t = transforms.Compose([
-                transforms.Resize((H, W)),
-                transforms.RandomHorizontalFlip(), transforms.RandomVerticalFlip(),
-                transforms.RandomAffine(degrees=20, translate=(0.08, 0.08), scale=(0.85, 1.15)),
-                # UV fenerin gücü, pil seviyesi ve kamera pozlaması değişebilir
-                transforms.ColorJitter(brightness=0.35, contrast=0.3, saturation=0.25, hue=0.03),
-                Bulanik(),
-                transforms.ToTensor(), transforms.Normalize(ORTALAMA, STD)])
-        else:
-            self.t = transforms.Compose([transforms.Resize((H, W)), transforms.ToTensor(),
-                                         transforms.Normalize(ORTALAMA, STD)])
-
-    def __len__(self):
-        return len(self.ornekler)
-
-    def __getitem__(self, i):
-        yol, etiket = self.ornekler[i]
-        return self.t(Image.open(yol).convert("RGB")), etiket
+def veriyi_hazirla():
+    incirler = {}
+    for kume in ("train", "valid", "test"):
+        (VERI / kume / "images").mkdir(parents=True, exist_ok=True)
+        (VERI / kume / "labels").mkdir(parents=True, exist_ok=True)
+        for xml in sorted((KAYNAK / kume).glob("*.xml")):
+            kok = ET.parse(xml).getroot()
+            w, h = (int(kok.find(f"size/{k}").text) for k in ("width", "height"))
+            satirlar = []
+            for nesne in kok.iter("object"):
+                x1, y1, x2, y2 = (int(nesne.find(f"bndbox/{k}").text) for k in ("xmin", "ymin", "xmax", "ymax"))
+                satirlar.append(f"{SINIFLAR.index(nesne.find('name').text)} {(x1 + x2) / 2 / w:.6f} "
+                                f"{(y1 + y2) / 2 / h:.6f} {(x2 - x1) / w:.6f} {(y2 - y1) / h:.6f}")
+            assert len(satirlar) == 1, xml
+            (VERI / kume / "labels" / f"{xml.stem}.txt").write_text(satirlar[0] + "\n")
+            hedef = VERI / kume / "images" / f"{xml.stem}.png"
+            if not hedef.exists():
+                hedef.symlink_to(xml.with_suffix(".png"))
+            incirler.setdefault(kume, set()).add(xml.stem[:3])
+    # aynı incir iki kümede olursa ölçüm şişer
+    assert not (incirler["train"] & incirler["test"] or incirler["train"] & incirler["valid"]
+                or incirler["valid"] & incirler["test"])
+    (VERI / "veri.yaml").write_text(
+        f"path: {VERI}\ntrain: train/images\nval: valid/images\ntest: test/images\nnames: {SINIFLAR}\n")
 
 
-def model_kur(on_egitimli: bool) -> nn.Module:
-    agirlik = models.MobileNet_V2_Weights.IMAGENET1K_V1 if on_egitimli else None
-    m = models.mobilenet_v2(weights=agirlik)
-    m.classifier[1] = nn.Linear(m.last_channel, len(SINIFLAR))
-    return m
+def egit():
+    # Renk etiketi taşıyan bilgi: ton (hsv_h) neredeyse hiç oynatılmıyor. Parlaklık çok oynatılıyor,
+    # çünkü aflatoksinli çekimlerin zemini daha koyu ve model bunu öğrenmemeli.
+    YOLO("yolo26n.pt").train(
+        data=str(VERI / "veri.yaml"), epochs=150, patience=40, imgsz=640, batch=16, seed=0,
+        hsv_h=0.005, hsv_s=0.2, hsv_v=0.6, degrees=180, flipud=0.5, fliplr=0.5,
+        project=str(BURASI / "kosular"), name="yolo26n", exist_ok=True)
 
 
-@torch.no_grad()
-def olasiliklar(m: nn.Module, yukleyici: DataLoader):
-    m.eval()
-    p, g = [], []
-    for x, y in yukleyici:
-        p.append(torch.softmax(m(x), 1)[:, 1])
-        g.append(y)
-    return torch.cat(p).numpy(), torch.cat(g).numpy()
-
-
-def en_iyi_esik(p: np.ndarray, g: np.ndarray) -> tuple[float, float]:
-    """F2'yi en yükselten eşik; eşitlikte daha yüksek (daha az yanlış ret) olan."""
-    en = (0.5, -1.0)
-    for esik in np.round(np.arange(0.05, 0.951, 0.01), 2):
-        f2 = metrikler.hesapla(g.tolist(), (p >= esik).astype(int).tolist(), p.tolist())["f2"]
-        if f2 >= en[1]:
-            en = (float(esik), f2)
-    return en
-
-
-class Disa(nn.Module):
-    """Dışa aktarılan model: logit -> softmax (TIDL'de çalışır)."""
-
-    def __init__(self, m):
-        super().__init__()
-        self.m = m
-
-    def forward(self, x):
-        return torch.softmax(self.m(x), dim=1)
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--veri", type=Path, required=True)
-    ap.add_argument("--cikti", type=Path, required=True)
-    ap.add_argument("--epoch", type=int, default=12)
-    ap.add_argument("--batch", type=int, default=32)
-    ap.add_argument("--lr", type=float, default=5e-4)
-    ap.add_argument("--baslangic", type=Path, help="önceki afla_mnv2.pt'den devam et (ince ayar)")
-    ap.add_argument("--sifirdan", action="store_true", help="ImageNet ön eğitimini kullanma")
-    ap.add_argument("--tohum", type=int, default=0)
-    ap.add_argument("--is-parcacigi", type=int, default=4)
-    args = ap.parse_args()
-
-    random.seed(args.tohum), np.random.seed(args.tohum), torch.manual_seed(args.tohum)
-    torch.set_num_threads(args.is_parcacigi)
-    egitim, dogrulama = Klasor(args.veri / "train", True), Klasor(args.veri / "valid", False)
-    sayilar = [sum(1 for _, y in egitim.ornekler if y == i) for i in range(len(SINIFLAR))]
-    print(f"eğitim: {len(egitim)} ({dict(zip(SINIFLAR, sayilar))}), doğrulama: {len(dogrulama)}")
-    ey = DataLoader(egitim, args.batch, shuffle=True, num_workers=args.is_parcacigi, drop_last=True)
-    dy = DataLoader(dogrulama, 64, num_workers=args.is_parcacigi)
-
-    m = model_kur(not args.sifirdan and args.baslangic is None)
-    if args.baslangic:
-        m.load_state_dict(torch.load(args.baslangic, map_location="cpu"))
-    agirlik = torch.tensor([len(egitim) / (len(SINIFLAR) * max(s, 1)) for s in sayilar], dtype=torch.float32)
-    kayip = nn.CrossEntropyLoss(weight=agirlik, label_smoothing=0.05)
-    opt = torch.optim.AdamW(m.parameters(), lr=args.lr, weight_decay=1e-4)
-    zam = torch.optim.lr_scheduler.OneCycleLR(opt, args.lr, total_steps=args.epoch * len(ey), pct_start=0.15)
-
-    args.cikti.mkdir(parents=True, exist_ok=True)
-    en_iyi, gecmis = None, []
-    for ep in range(1, args.epoch + 1):
-        m.train()
-        t0, top = time.time(), 0.0
-        for x, y in ey:
-            opt.zero_grad()
-            l = kayip(m(x), y)
-            l.backward()
-            opt.step()
-            zam.step()
-            top += l.item()
-        p, g = olasiliklar(m, dy)
-        esik, f2 = en_iyi_esik(p, g)
-        mm = metrikler.hesapla(g.tolist(), (p >= esik).astype(int).tolist(), p.tolist())
-        satir = {"epoch": ep, "kayip": round(top / len(ey), 4), "val_f2": round(f2, 4), "esik": esik,
-                 "val_duyarlilik": round(mm["duyarlilik"], 4), "val_yanlis_ret": round(mm["yanlis_ret_orani"], 4),
-                 "val_auc": round(mm["roc_auc"], 4), "sure_sn": round(time.time() - t0)}
-        gecmis.append(satir)
-        print(json.dumps(satir, ensure_ascii=False), flush=True)
-        if en_iyi is None or (f2, mm["roc_auc"]) > (en_iyi[0], en_iyi[2]):
-            en_iyi = (f2, esik, mm["roc_auc"], ep)
-            torch.save(m.state_dict(), args.cikti / "afla_mnv2.pt")
-
-    m.load_state_dict(torch.load(args.cikti / "afla_mnv2.pt", map_location="cpu"))
-    m.eval()
-    onnx_yolu = args.cikti / "afla_mnv2.onnx"
-    torch.onnx.export(Disa(m), torch.zeros(1, 3, H, W), str(onnx_yolu), opset_version=11,
-                      input_names=["girdi"], output_names=["olasilik"], dynamo=False)
-    bilgi = {
-        "onnx": onnx_yolu.name, "mimari": "MobileNetV2 (torchvision, ImageNet ön eğitimli, ince ayar)",
-        "siniflar": SINIFLAR, "girdi_boyutu": [W, H], "girdi_bicimi": "RGB, NCHW, float32",
-        "ortalama": ORTALAMA, "std": STD, "supheli_esigi": en_iyi[1],
-        "egitim": {"en_iyi_epoch": en_iyi[3], "val_f2": round(en_iyi[0], 4), "val_auc": round(en_iyi[2], 4),
-                   "egitim_ornek": len(egitim), "dogrulama_ornek": len(dogrulama),
-                   "sinif_sayilari": dict(zip(SINIFLAR, sayilar)), "gecmis": gecmis,
-                   "ayarlar": {k: str(v) for k, v in vars(args).items()}},
-    }
-    (args.cikti / "model_bilgi.json").write_text(json.dumps(bilgi, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"en iyi epoch {en_iyi[3]}: val F2={en_iyi[0]:.4f} eşik={en_iyi[1]} -> {onnx_yolu}")
-    return 0
+def olc(kume):
+    model = YOLO(str(EN_IYI))
+    dogru, bulunamadi, incir = 0, 0, defaultdict(list)
+    yollar = sorted((VERI / kume / "images").glob("*.png"))
+    for yol in yollar:
+        s = model.predict(str(yol), conf=0.05, imgsz=640, verbose=False)[0].boxes
+        gercek = "aflatoksinli" if yol.name[0] == "P" else "temiz"
+        tahmin = SINIFLAR[int(s.cls[s.conf.argmax()])] if len(s) else "yok"
+        bulunamadi += tahmin == "yok"
+        dogru += tahmin == gercek
+        incir[yol.name[:3]].append(tahmin == gercek)
+    print(f"\n{kume}: {dogru}/{len(yollar)} fotoğraf doğru, incir bulunamayan {bulunamadi}")
+    for ad, s in incir.items():
+        print(f"  {ad}: {sum(s)}/{len(s)}")
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    veriyi_hazirla()
+    if sys.argv[2:] != ["olc"]:
+        egit()
+    for k in ("valid", "test"):
+        olc(k)
