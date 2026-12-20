@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Uzak O1 oturumunun ilk dakikasında çalıştırın: ortamın referans ortamla aynı olup olmadığını ve
+# Uzak T3 Gemstone O1 oturumunun ilk dakikasında çalıştırın: ortamın referans ortamla aynı olup olmadığını ve
 # TIDL hızlandırıcısının görünüp görünmediğini yazar. Çıktıyı olduğu gibi takıma iletin.
 #   sudo bash src/kart_kontrol.sh
 set -u

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""model/afla_yolo26n.onnx'i O1'in hızlandırıcısı (C7x + MMA) için TIDL ile derler (yalnız x86_64, training/Dockerfile).
+"""model/afla_yolo26n.onnx'i T3 Gemstone O1'in hızlandırıcısı (C7x + MMA) için TIDL ile derler (yalnız x86_64, training/Dockerfile).
 
     python3 training/tidl_derle.py <kalibrasyon klasörü> <çıktı adı, ör. artifacts> <8 | 16>
 

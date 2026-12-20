@@ -5,7 +5,7 @@ UV (365 nm) ışık altında çekilmiş tek bir incir görüntüsünü "temiz" y
 en güçlü tespitin iki sınıf skorundan çıkar.
 
 Çıkarım ONNX Runtime ile yapılır. Kartta TI'ın TIDLExecutionProvider'ı varsa ve model/artifacts/
-klasöründe bu model için derlenmiş TIDL dosyaları bulunuyorsa model O1'in C7x DSP + MMA
+klasöründe bu model için derlenmiş TIDL dosyaları bulunuyorsa model T3 Gemstone O1'in C7x DSP + MMA
 hızlandırıcısında çalışır; yoksa aynı ONNX modeli CPU'da (Cortex-A53) çalışır. Hangi yolun
 kullanıldığı `saglayici` özelliğinde tutulur ve sonuçlara yazılır.
 """

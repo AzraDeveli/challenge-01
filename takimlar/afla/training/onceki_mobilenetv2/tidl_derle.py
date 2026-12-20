@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ONNX modelini O1'in hızlandırıcısı (C7x DSP + MMA) için TIDL ile derler.
+"""ONNX modelini T3 Gemstone O1'in hızlandırıcısı (C7x DSP + MMA) için TIDL ile derler.
 
 TI'ın derleme aracı yalnızca x86_64 Linux'ta çalışır (Ubuntu 22.04, Python 3.10). Kurulum:
 edgeai-tidl-tools 11_00_06_00 (AM67A / J722S, Processor SDK 11.0 ile uyumlu), bkz.

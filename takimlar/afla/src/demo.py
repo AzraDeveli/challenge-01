@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AFLA canlı demo: kameradan ya da önceden kaydedilmiş bir videodan gelen her kareyi O1 üzerinde
+"""AFLA canlı demo: kameradan ya da önceden kaydedilmiş bir videodan gelen her kareyi T3 Gemstone O1 üzerinde
 sınıflandırır ve sonucu, olasılığı, FPS'i ve gecikmeyi karenin üzerine çizer.
 
 Uzaktan erişimli kartlara takım çevre birimi takılamadığı için demo videosunda kamera yerine,

@@ -22,7 +22,7 @@ elle yapılan UV ön ayıklamasını otomatikleştirir ve şüpheli incirleri an
   kesinti riski ekler; kartta tek görüntünün çıkarımı milisaniyeler sürer.
 - **Bağlantı:** Ayıklama kabinleri depo ve tarla yakınındaki tesislerde çalışır, internet güvenilir
   değildir. Kurulumdan sonra sistem hiçbir dış kaynağa ihtiyaç duymaz.
-- **Maliyet ve ölçek:** Kabin başına bir O1 kartı, sunucu ya da abonelik gerektirmez; küçük
+- **Maliyet ve ölçek:** Kabin başına bir T3 Gemstone O1 kartı, sunucu ya da abonelik gerektirmez; küçük
   üreticiler de kullanabilir.
 - **Veri:** Üreticinin parti görüntüleri tesisten çıkmaz.
 
@@ -31,10 +31,10 @@ elle yapılan UV ön ayıklamasını otomatikleştirir ve şüpheli incirleri an
 | Parça | Model | Bağlantı |
 |---|---|---|
 | Kart | T3 Gemstone O1 (TI AM67A / J722S, C7x DSP + MMA hızlandırıcı) | — |
-| Kamera | G-TEK X52 720p USB webcam (UVC) | USB 2.0, O1'in USB-A girişi |
+| Kamera | G-TEK X52 720p USB webcam (UVC) | USB 2.0, T3 Gemstone O1'in USB-A girişi |
 | UV ışık | 365 nm UV-A el feneri | kabine sabit, pil |
 | Optik filtre | Sarı polikarbon cam tasarımda var; **bu teslimdeki çekimlerde takılı değildi** | kamera önü |
-| Kabin ve tabla | 3D baskı (PETG), iç yüzey mat siyah | — |
+| Kabin ve tabla | 3D baskı (PLA), iç yüzey mat siyah | — |
 
 ![3D baskı mekanik parçalar: kamera kolu, tabla gövdesi, raylar, dişliler](docs/duzenek.jpg)
 
@@ -46,7 +46,7 @@ Bu teslimdeki veri, kamera ile UV fener birbirine sabitlenip incir tablanın üz
 filtresiz çekildi. Mekanik parçalar basıldı; otomatik ayırma yapan tam kabin henüz veri çekiminde
 kullanılmadı.
 
-**Uzaktan erişim ve simüle kamera:** Takımın fiziksel bir O1'i yok; kart ölçümü T3'ün
+**Uzaktan erişim ve simüle kamera:** Takımın fiziksel bir T3 Gemstone O1'i yok; kart ölçümü T3'ün
 uzaktan erişim kartlarında yapılır. Bu kartlara takıma özel çevre birimi bağlanamadığı için kamera
 görüntüleri düzenekte kaydedilip karta dosya olarak verildi. T3 Gemstone ekibinin 14.12.2026'da
 forumda verdiği yanıta göre, fiziksel müdahale gerektiren sensör ya da kamera verisi simüle
@@ -85,7 +85,7 @@ başına tahminler `tahminler.csv`'dedir.
 - **Model biçimi:** ONNX (opset 11, sabit 1×3×480×640 girdi, 3 ham çıktı) + TIDL artifacts: `model/artifacts/` (8 bit); bulunamazsa uygulama aynı ONNX modelini CPU'da çalıştırır.
 - **Model dosyaları:** [`model/afla_yolo26n.onnx`](model/afla_yolo26n.onnx), [`model/afla_yolo26n.pt`](model/afla_yolo26n.pt) (PyTorch ağırlıkları), [`model/artifacts/`](model/artifacts), [`model/tidl_derleme.json`](model/tidl_derleme.json) (derleme özeti), [`model/model_bilgi.json`](model/model_bilgi.json).
 - **Görev türü:** İkili sınıflandırma: `temiz`, `supheli`. Etiket **incir başınadır**: "şüpheli" = bize aflatoksinli grupta verilen incir, "temiz" = temiz grupta verilen incir. Bu ayrım incir başına laboratuvar ölçümü değildir.
-- **Başarım metriği ve gerekçesi:** **F2 skoru (pozitif sınıf: şüpheli).** İki hata türünün bedeli eşit değildir: kaçırılan bir aflatoksinli incir (yanlış negatif) tüketiciye ve ihracat partisine ulaşır ve partinin tamamının reddine yol açabilir; yanlışlıkla şüpheli ayrılan temiz bir incir (yanlış pozitif) yalnızca ikinci kontrole gider. F2, duyarlılığa (yakalama oranı) kesinlikten 4 kat fazla ağırlık verir ama her inciri "şüpheli" demeyi de cezalandırır; düz doğruluk ise sınıflar dengesiz olduğunda (çoğu incir temizdir) yanıltıcıdır. Karar eşiği doğrulama kümesinde F2'yi en yükseltecek şekilde seçilir. Ek olarak duyarlılık, yanlış ret oranı, kesinlik, F1, dengeli doğruluk ve ROC AUC raporlanır.
+- **Başarım metriği ve gerekçesi:** **F2 skoru (pozitif sınıf: şüpheli).** İki hata türünün bedeli eşit değildir: kaçırılan bir aflatoksinli incir (yanlış negatif) tüketiciye ve ihracat partisine ulaşır ve partinin tamamının reddine yol açabilir; yanlışlıkla şüpheli ayrılan temiz bir incir (yanlış pozitif) yalnızca ikinci kontrole gider. F2, duyarlılığa (yakalama oranı) kesinlikten 4 kat fazla ağırlık verir ama her inciri "şüpheli" demeyi de cezalandırır; düz doğruluk ise sınıflar dengesiz olduğunda (çoğu incir temizdir) yanıltıcıdır. Ek olarak duyarlılık, yanlış ret oranı, kesinlik, F1, dengeli doğruluk ve ROC AUC raporlanır.
 - **Eğitim verisi:** Takımın çektiği **gerçek** UV videolarından seçilmiş 1280×720 kareler; sentetik görüntü kullanılmadı. 31 incir: eğitim 200 fotoğraf (25 incir), doğrulama 48 fotoğraf (6 incir). Her incirin üst ve alt yüzünden 4'er kare, incir başına bir kutu. Veri paylaşılmamıştır, takımın kendi verisidir.
 - **Test verisi:** `test-seti/` T3 sınıflandırma biçimindedir: 64 gerçek fotoğraf, 8 incir (4 temiz, 4 şüpheli). Ayrım **incir başınadır**; bu incirlerin hiçbir karesi eğitimde, doğrulamada ya da TIDL kalibrasyonunda kullanılmadı. Dosya adı `gercek_<sınıf>_<incir>_<yüz>_<kare>` biçimindedir. Lekesi temiz gruba uymayan bir incir (T16) bütün kümelerden çıkarıldı.
 - **Eğitim süreci:** COCO ön eğitimli `yolo26n.pt`, 150 epoch, 640 piksel, batch 16, RTX 4050. Sınıf bilgisi renkte olduğu için ton artırması çok düşük (0,005); aflatoksinli çekimlerin zemini daha koyu olduğundan parlaklık artırması yüksek (0,6); 180° döndürme ve çevirme. En iyi epoch doğrulama kümesinde seçildi; karar eşiği 0,5'te bırakıldı, test setine göre ayarlanmadı. Betikler: [`training/`](training).
@@ -96,7 +96,7 @@ başına tahminler `tahminler.csv`'dedir.
 
 ## Sonuçlar
 
-**Kart sonuçları henüz ölçülmedi.** `sudo python3 olcum/calistir.py --takim afla` uzak O1 kartında çalıştırılınca
+**Kart sonuçları henüz ölçülmedi.** `sudo python3 olcum/calistir.py --takim afla` uzak T3 Gemstone O1 kartında çalıştırılınca
 F2, FPS ve gecikme buraya yazılacak.
 
 Kart öncesi doğrulama (PC, 64 gerçek test fotoğrafı):
@@ -121,7 +121,7 @@ göstergedir. Yanlış alarmların çoğu tek bir temiz incirden (T15) gelir. B�
 
 Bağlantı, kart üzerindeki çekimden sonra eklenecek.
 
-Video uzak masaüstünde, O1 üzerinde çalışan `src/demo.py`'nin kesintisiz ekran kaydı olacak. Girdi
+Video uzak masaüstünde, T3 Gemstone O1 üzerinde çalışan `src/demo.py`'nin kesintisiz ekran kaydı olacak. Girdi
 [`demo/test_videosu.mp4`](demo/test_videosu.mp4): eğitimde **kullanılmamış** 8 incirin gerçek UV videosu (42 sn). Kare üstünde
 "SIMULE KAMERA" yazısı, cihaz adı, sınıf, şüpheli olasılığı, çıkarım süresi ve FPS görünür. Doğru cevaplar:
 [`demo/README.md`](demo/README.md).
@@ -129,14 +129,14 @@ Video uzak masaüstünde, O1 üzerinde çalışan `src/demo.py`'nin kesintisiz e
 ## Bu yarışmadaki katkı
 
 AFLA'nın mekanik tasarımı, Gazebo simülasyonu ve klasik görüntü işleme yazılımı, takımın daha önce başlattığı kuru
-incir ayıklama çalışmasına dayanır ([AFLA reposu](https://github.com/AzraDeveli/AFLA)). Yapay zekâ modeli ve O1 uygulaması
+incir ayıklama çalışmasına dayanır ([AFLA reposu](https://github.com/AzraDeveli/AFLA)). Yapay zekâ modeli ve T3 Gemstone O1 uygulaması
 bu yarışma için geliştirildi:
 
 - **Görev tanımı:** T3 test seti biçimine uygun görüntü sınıflandırma ve başarım metriği olarak F2,
 - **Gerçek verinin toplanması:** 40 incirin UV altında üst ve alt yüz videoları, incir başına ayrılmış eğitim/doğrulama/test kümeleri,
 - **Modelin eğitilmesi:** YOLO26n ince ayarı, modelin zemine değil incire baktığının sınanması, ONNX'e aktarma,
 - **TIDL'e uyarlama:** edgeai-tidl-tools ile derleme, ağın tamamının hızlandırıcıya ayrıldığının doğrulanması, nicemleme kaybının ölçülmesi,
-- O1 için değerlendirme betiği, canlı demo uygulaması ve kart kontrol betiği.
+- T3 Gemstone O1 için değerlendirme betiği, canlı demo uygulaması ve kart kontrol betiği.
 
 ## Kullanılan yapay zekâ araçları
 
