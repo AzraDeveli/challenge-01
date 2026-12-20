@@ -11,6 +11,8 @@
 olarak sınıflandıran, T3 Gemstone O1'in TIDL hızlandırıcısı için derlenmiş bir YOLO26n ile internetsiz
 çalışan ön ayıklama sistemi.
 
+**Proje tanıtım videosu:** https://youtu.be/KWdipC9UWx0
+
 ## Problem ve kullanım senaryosu
 
 Aflatoksin, *Aspergillus* küflerinin ürettiği, kanserojen bir toksindir ve kuru incir ihracatında
@@ -43,9 +45,10 @@ elle yapılan UV ön ayıklamasını otomatikleştirir ve şüpheli incirleri an
 | Optik filtre | Sarı polikarbon cam tasarımda var; **bu teslimdeki çekimlerde takılı değildi** | kamera önü |
 | Kabin ve tabla | 3D baskı (PLA), iç yüzey mat siyah | — |
 
-![3D baskı mekanik parçalar: kamera kolu, tabla gövdesi, raylar, dişliler](docs/duzenek.jpg)
-
-![Parçaların mat siyah boyanması](docs/parcalar_boya.jpg)
+<p align="center">
+  <img src="docs/duzenek.jpg" alt="3D baskı mekanik parçalar: kamera kolu, tabla gövdesi, raylar, dişliler" width="49%">
+  <img src="docs/parcalar_boya.jpg" alt="Parçaların mat siyah boyanması" width="49%">
+</p>
 
 ![UV ışık altında tablada bir incir](docs/uv_cekim.jpg)
 
