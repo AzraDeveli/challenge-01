@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/afla-logo-dark.svg">
+    <img src="docs/afla-logo.svg" alt="AFLA - kuru incir ön ayıklama" width="420">
+  </picture>
+</p>
+
 # AFLA: Kuru incirde aflatoksin şüphesinin UV floresansla uçta tespiti
 
 365 nm UV ışık altında çekilen her kuru incir görüntüsünde inciri bulan ve "temiz" ya da "şüpheli"
