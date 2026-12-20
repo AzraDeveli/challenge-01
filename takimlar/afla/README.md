@@ -89,7 +89,7 @@ başına tahminler `tahminler.csv`'dedir.
 ## Model
 
 - **Mimari:** YOLO26n (Ultralytics, 2,39 M parametre). Girdi 640×480 RGB (karenin ortasından 4:3). Model inciri bulur ve iki sınıfa skor verir; "şüpheli olasılığı" = şüpheli skoru / (şüpheli + temiz skoru). İncir bulunamazsa değerlendirmede güvenli taraf seçilir (şüpheli), demoda "INCIR YOK" yazılır.
-- **Model biçimi:** ONNX (opset 11, sabit 1×3×480×640 girdi, 3 ham çıktı) + TIDL artifacts: `model/artifacts/` (8 bit); bulunamazsa uygulama aynı ONNX modelini CPU'da çalıştırır.
+- **Model biçimi:** ONNX (opset 11, sabit 1×3×480×640 girdi, 3 ham çıktı) + TIDL artifacts: `model/artifacts/` (8 bit); bulunamazsa ya da hızlandırıcı açılıştaki deneme çıkarımına 60 saniye içinde yanıt vermezse uygulama aynı ONNX modelini CPU'da çalıştırır.
 - **Model dosyaları:** [`model/afla_yolo26n.onnx`](model/afla_yolo26n.onnx), [`model/afla_yolo26n.pt`](model/afla_yolo26n.pt) (PyTorch ağırlıkları), [`model/artifacts/`](model/artifacts), [`model/tidl_derleme.json`](model/tidl_derleme.json) (derleme özeti), [`model/model_bilgi.json`](model/model_bilgi.json).
 - **Görev türü:** İkili sınıflandırma: `temiz`, `supheli`. Etiket **incir başınadır**: "şüpheli" = bize aflatoksinli grupta verilen incir, "temiz" = temiz grupta verilen incir. Bu ayrım incir başına laboratuvar ölçümü değildir.
 - **Başarım metriği ve gerekçesi:** **F2 skoru (pozitif sınıf: şüpheli).** İki hata türünün bedeli eşit değildir: kaçırılan bir aflatoksinli incir (yanlış negatif) tüketiciye ve ihracat partisine ulaşır ve partinin tamamının reddine yol açabilir; yanlışlıkla şüpheli ayrılan temiz bir incir (yanlış pozitif) yalnızca ikinci kontrole gider. F2, duyarlılığa (yakalama oranı) kesinlikten 4 kat fazla ağırlık verir ama her inciri "şüpheli" demeyi de cezalandırır; düz doğruluk ise sınıflar dengesiz olduğunda (çoğu incir temizdir) yanıltıcıdır. Ek olarak duyarlılık, yanlış ret oranı, kesinlik, F1, dengeli doğruluk ve ROC AUC raporlanır.
@@ -98,13 +98,18 @@ başına tahminler `tahminler.csv`'dedir.
 - **Eğitim süreci:** COCO ön eğitimli `yolo26n.pt`, 150 epoch, 640 piksel, batch 16, RTX 4050. Sınıf bilgisi renkte olduğu için ton artırması çok düşük (0,005); aflatoksinli çekimlerin zemini daha koyu olduğundan parlaklık artırması yüksek (0,6); 180° döndürme ve çevirme. En iyi epoch doğrulama kümesinde seçildi; karar eşiği 0,5'te bırakıldı, test setine göre ayarlanmadı. Betikler: [`training/`](training).
 - **Model neden değişti:** Önceki sürüm yalnızca sentetik görüntüyle eğitilmiş bir MobileNetV2 idi; gerçek fotoğraflarda her inciri "şüpheli" buldu. Aynı MobileNetV2'yi gerçek fotoğraflarla yeniden eğittiğimizde test skoru iyi göründü, ama incir görüntüden silindiğinde de 64 fotoğrafın 60'ında aynı cevabı verdi: inciri değil zemini öğrenmişti. YOLO26n aynı sınamada, incir silinince 64 fotoğrafın 48'inde hiç incir bulmadı. Zeminler iki sınıf arasında değiştirilince 32 şüpheli fotoğrafın 32'sini yine yakaladı, 32 temiz fotoğrafın 19'unu doğru bildi ([`training/zemin_sinamasi.py`](training/zemin_sinamasi.py)). Eski betikler [`training/onceki_mobilenetv2/`](training/onceki_mobilenetv2) altındadır.
 - **Hızlandırıcıya derleme:** TI edgeai-tidl-tools **11_00_06_00** (AM67A), eğitim kümesinden 20 kalibrasyon görüntüsü, 3 yineleme, `accuracy_level=1`. TIDL'in desteklemediği 5×5 MaxPool, birebir aynı sonucu veren iki 3×3 MaxPool ile değiştirildi. Ağ **8 bite** nicemlendi; x86 üzerindeki TIDL öykünmesinde 64 test fotoğrafının 63'ünde float modelle aynı kararı verdi (olasılık farkı ort. 0,012). Betikler: [`training/disa_aktar.py`](training/disa_aktar.py), [`training/tidl_derle.py`](training/tidl_derle.py).
-- **Hızlandırıcıda / CPU'da çalışan kısım:** Derleyici ONNX Runtime grafındaki 363 düğümün 363'ünü tek bir TIDL alt grafında C7x DSP + MMA'ya ayırdı. CPU'da (Cortex-A53) görüntünün okunması, kırpma ve küçültme, 0–1 ölçekleme ve üç ham çıktıdan en güçlü tespitin seçilmesi kalır.
+- **Hızlandırıcıda / CPU'da çalışan kısım:** Derleyici ONNX Runtime grafındaki 363 düğümün 363'ünü tek bir TIDL alt grafında C7x DSP + MMA'ya ayırdı. Bu, derleme sonucudur; kartta hızlandırıcıyla çıkarım henüz doğrulanmadı (bkz. [Sonuçlar](#sonuçlar)). CPU'da (Cortex-A53) görüntünün okunması, kırpma ve küçültme, 0–1 ölçekleme ve üç ham çıktıdan en güçlü tespitin seçilmesi kalır.
 - **Hazır model kullanıldıysa:** Başlangıç ağırlıkları Ultralytics YOLO26n (COCO), **AGPL-3.0**. Takım verisiyle ince ayarlandı.
 
 ## Sonuçlar
 
 **Kart sonuçları henüz ölçülmedi.** `sudo python3 olcum/calistir.py --takim afla` uzak T3 Gemstone O1 kartında çalıştırılınca
 F2, FPS ve gecikme buraya yazılacak.
+
+**Hızlandırıcının kartta durumu (20 Aralık 2026):** Uzak T3 Gemstone O1'de TIDL oturumu açıldı (`TIDLExecutionProvider`), ama ilk
+çıkarım 2 dakika içinde sonuç vermedi. Nedeni henüz bilinmiyor. Bu yüzden program, hızlandırıcıyı önce ayrı bir süreçte
+dener; 60 saniye içinde yanıt gelmezse uyarı yazıp CPU ile devam eder. Hangi yolun kullanıldığı `sonuc.json` içindeki
+`tidl_kullanildi` alanında görünür (1 = hızlandırıcı, 0 = CPU).
 
 Kart öncesi doğrulama (PC, 64 gerçek test fotoğrafı):
 
