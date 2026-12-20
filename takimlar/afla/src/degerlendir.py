@@ -61,7 +61,7 @@ def main() -> int:
     ap.add_argument("--cikti", type=Path, default=Path("cikti"))
     ap.add_argument("--cpu", action="store_true", help="hızlandırıcıyı kullanma, yalnız CPU")
     ap.add_argument("--artifacts", default="artifacts",
-                    help="model/ altındaki TIDL klasörü: artifacts (16 bit, varsayılan) ya da artifacts_8bit")
+                    help="model/ altındaki TIDL klasörü: varsayılan artifacts (8 bit)")
     ap.add_argument("--cpu-karsilastir", action="store_true",
                     help="TIDL ölçümünden sonra aynı seti yalnız CPU ile de çalıştır")
     args = ap.parse_args()
@@ -89,7 +89,7 @@ def main() -> int:
     ek = {k: round(v, 4) for k, v in m.items() if k != "f2" and v == v}  # NaN'leri at
     ek["tidl_kullanildi"] = float(model.saglayici == TIDL)
     ek["tidl_bit"] = float(json.loads((Path(__file__).resolve().parents[1] / "model" / (
-        "tidl_derleme.json" if args.artifacts == "artifacts" else "tidl_derleme_8bit.json")).read_text(
+        "tidl_derleme" + args.artifacts.removeprefix("artifacts") + ".json")).read_text(
         encoding="utf-8")).get("bit", 0)) if model.saglayici == TIDL else 0.0
     ek["cikarim_ort_ms"] = round(float(cikarim.mean()), 3)
     ek["on_isleme_ort_ms"] = round(float((sureler - cikarim).mean()), 3)

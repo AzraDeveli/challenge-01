@@ -67,7 +67,7 @@ class Siniflandirici:
         self.esik = float(bilgi["supheli_esigi"])
         self.en_az_guven = float(bilgi["en_az_guven"])
         onnx_yolu = str(model_dizini / bilgi["onnx"])
-        # artifacts/ = 16 bit TIDL derlemesi (varsayılan), artifacts_8bit/ = karşılaştırma için 8 bit
+        # artifacts/ = 8 bit TIDL derlemesi
         artifacts = model_dizini / artifacts
         self.artifacts = artifacts.name
 

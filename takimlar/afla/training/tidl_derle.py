@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """model/afla_yolo26n.onnx'i O1'in hızlandırıcısı (C7x + MMA) için TIDL ile derler (yalnız x86_64, training/Dockerfile).
 
-    python3 training/tidl_derle.py <kalibrasyon klasörü> <çıktı adı: artifacts | artifacts_8bit> <16 | 8>
+    python3 training/tidl_derle.py <kalibrasyon klasörü> <çıktı adı, ör. artifacts> <8 | 16>
 
-Çıktı: model/<ad>/ ve derleme özeti model/tidl_derleme.json (8 bitte tidl_derleme_8bit.json).
+Çıktı: model/<ad>/ ve derleme özeti model/tidl_derleme.json.
 Doğrulama: aynı kapsayıcıda src/degerlendir.py, TIDL'i x86 üzerinde öykünerek çalıştırır.
 """
 import json

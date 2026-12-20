@@ -20,5 +20,5 @@ wget $BASE/TIDL_TOOLS/AM67A/tidl_tools.tar.gz && tar xzf tidl_tools.tar.gz
 docker build -t afla-tidl . && cd ..
 # takım klasöründe; son iki bağımsız değişken: klasör adı ve bit
 docker run --rm --shm-size 8g --security-opt seccomp=unconfined -v $PWD/tidl/tidl_tools:/tidl_tools:ro \
-    -v $PWD:/w -v /kalibrasyon/klasoru:/k:ro -w /w afla-tidl python3 training/tidl_derle.py /k artifacts 16
+    -v $PWD:/w -v /kalibrasyon/klasoru:/k:ro -w /w afla-tidl python3 training/tidl_derle.py /k artifacts 8
 ```

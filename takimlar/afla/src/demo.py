@@ -136,7 +136,7 @@ def main() -> int:
     ap.add_argument("--dongu", action="store_true", help="video bitince baştan al")
     ap.add_argument("--hiz", type=float, default=1.0, help="video oynatma hızı (1 = gerçek zaman)")
     ap.add_argument("--cpu", action="store_true", help="hızlandırıcıyı kullanma")
-    ap.add_argument("--artifacts", default="artifacts", help="artifacts (16 bit) ya da artifacts_8bit")
+    ap.add_argument("--artifacts", default="artifacts", help="model/ altındaki TIDL klasörü")
     args = ap.parse_args()
 
     kamera = args.kaynak.isdigit()
