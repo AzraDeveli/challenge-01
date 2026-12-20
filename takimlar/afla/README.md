@@ -103,13 +103,34 @@ başına tahminler `tahminler.csv`'dedir.
 
 ## Sonuçlar
 
-**Kart sonuçları henüz ölçülmedi.** `sudo python3 olcum/calistir.py --takim afla` uzak T3 Gemstone O1 kartında çalıştırılınca
-F2, FPS ve gecikme buraya yazılacak.
+**Uzak T3 Gemstone O1 kartında ölçüm (o1-03, 20 Aralık 2026, `t3-gem-o1-edgeai` 11.0, SDK 11_00_00):**
 
-**Hızlandırıcının kartta durumu (20 Aralık 2026):** Uzak T3 Gemstone O1'de TIDL oturumu açıldı (`TIDLExecutionProvider`), ama ilk
-çıkarım 2 dakika içinde sonuç vermedi. Nedeni henüz bilinmiyor. Bu yüzden program, hızlandırıcıyı önce ayrı bir süreçte
-dener; 60 saniye içinde yanıt gelmezse uyarı yazıp CPU ile devam eder. Hangi yolun kullanıldığı `sonuc.json` içindeki
-`tidl_kullanildi` alanında görünür (1 = hızlandırıcı, 0 = CPU).
+| | Değer |
+|---|---|
+| Çalışma yolu | CPU (Arm Cortex-A53, 4 çekirdek) |
+| F2 (şüpheli) | **0,9412** |
+| Duyarlılık | 1,00 (32/32 şüpheli yakalandı) |
+| Kesinlik | 0,762 |
+| Yanlış ret oranı | %31 (10/32 temiz) |
+| Doğruluk | %84 (54/64) |
+| ROC AUC | 0,984 |
+| FPS | 1,52 |
+| Gecikme (ortalama / p95) | 659 ms / 671 ms (ön işleme 39 ms + model 620 ms) |
+| Örnek sayısı | 64 (8 incir) |
+
+Karttaki F2, PC'deki float modelle birebir aynıdır (0,9412); model kartta doğru çalışmaktadır.
+
+**Hızlandırıcının (TIDL) durumu:** Derleyici ağın 363 düğümünün tamamını C7x/MMA hızlandırıcısına ayırdı
+(`model/tidl_derleme.json`; 8 bit, x86 öykünmesinde F2 0,947). Uzak kartta Edge AI paketi kurulup kart yeniden
+başlatıldıktan sonra TIDL oturumu açıldı (`TIDLExecutionProvider`, 363/363 düğüm), ancak ilk çıkarım 2 dakika içinde
+sonuç vermedi. Nedeni teslim süresi içinde bulunamadı; bu yüzden yukarıdaki kart ölçümü CPU iledir.
+
+**Jüri ölçümü için iki katmanlı koruma:** Hızlandırıcı jürinin kartında da yanıt vermezse proje zaman aşımına düşmez.
+(1) `src/afla_t3/siniflandirici.py` hızlandırıcıyı önce ayrı bir süreçte dener; 60 saniyede sonuç gelmezse CPU ile
+devam eder. (2) `degerlendir.sh` değerlendirmenin tamamını 600 saniye ile sınırlar; aşılırsa ya da hata olursa aynı test
+setini yalnız CPU ile yeniden ölçer. Her iki durumda da geçerli bir `sonuc.json` yazılır. Hangi yolun kullanıldığı
+`ek_metrikler.tidl_kullanildi` (1 = hızlandırıcı, 0 = CPU) ve `tidl_denemesi_basarisiz` alanlarında görünür.
+Hızlandırıcı çalışırsa `degerlendir.sh` aynı test setini CPU ile de ölçüp hızlanmayı (`tidl_hizlanma_cikarim`) yazar.
 
 Kart öncesi doğrulama (PC, 64 gerçek test fotoğrafı):
 
@@ -121,8 +142,6 @@ Kart öncesi doğrulama (PC, 64 gerçek test fotoğrafı):
 | Doğruluk | %84 (54/64) | %86 (55/64) |
 | ROC AUC | 0,984 | 0,977 |
 
-Öykünmedeki süreler kartı temsil etmez; FPS ve gecikme kartta ölçülecek.
-
 Demo videosundaki aynı 8 incirde (kare çoğunluğuyla, float model) 4 şüphelinin 4'ü yakalandı, 4 temizin 3'ü temiz
 bulundu; yanlış alarm T15'tir.
 
@@ -131,12 +150,13 @@ göstergedir. Yanlış alarmların çoğu tek bir temiz incirden (T15) gelir. B�
 
 ## Demo videosu
 
-Bağlantı, kart üzerindeki çekimden sonra eklenecek.
+**Video:** https://youtu.be/Ji0i5dInjfA
 
-Video uzak masaüstünde, T3 Gemstone O1 üzerinde çalışan `src/demo.py`'nin kesintisiz ekran kaydı olacak. Girdi
-[`demo/test_videosu.mp4`](demo/test_videosu.mp4): eğitimde **kullanılmamış** 8 incirin gerçek UV videosu (42 sn). Kare üstünde
-"SIMULE KAMERA" yazısı, cihaz adı, sınıf, şüpheli olasılığı, çıkarım süresi ve FPS görünür. Doğru cevaplar:
-[`demo/README.md`](demo/README.md).
+Video, uzak T3 Gemstone O1 kartında (o1-03) CPU ile çalışan `src/demo.py`'nin kesintisiz ekran kaydıdır; görüntü kartın
+uzak masaüstündeki tarayıcıda (`--http 8080`) izlenmiştir. Girdi [`demo/test_videosu.mp4`](demo/test_videosu.mp4):
+eğitimde **kullanılmamış** 8 incirin gerçek UV videosu. CPU'da kare başına ~1,3 sn sürdüğü için videonun her 10. karesi
+kullanıldı (47 kare, incir başına ~7 sn). Kare üstünde "SIMULE KAMERA" yazısı, cihaz adı, sınıf, şüpheli olasılığı,
+çıkarım süresi ve FPS görünür. Doğru cevaplar: [`demo/README.md`](demo/README.md).
 
 ## Bu yarışmadaki katkı
 
@@ -152,7 +172,7 @@ bu yarışma için geliştirildi:
 
 ## Kullanılan yapay zekâ araçları
 
-- **Claude (Anthropic, Claude Code):** `src/` ve `training/` altındaki kodun ve TIDL derleme akışının yazılması, modelin eğitilip sınanması, kuralların ve TI dokümantasyonunun incelenmesi, bu README'nin taslağı. Kod PC'de denendi; kart denemesi henüz yapılmadı.
+- **Claude (Anthropic, Claude Code):** `src/` ve `training/` altındaki kodun ve TIDL derleme akışının yazılması, modelin eğitilip sınanması, kuralların ve TI dokümantasyonunun incelenmesi, bu README'nin taslağı. Kod PC'de ve uzak T3 Gemstone O1 kartında (CPU) denendi.
 
 ## Teşekkür
 
