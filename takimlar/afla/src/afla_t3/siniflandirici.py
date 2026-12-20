@@ -12,6 +12,9 @@ kullanıldığı `saglayici` özelliğinde tutulur ve sonuçlara yazılır.
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,6 +25,7 @@ import numpy as np
 MODEL_DIZINI = Path(__file__).resolve().parents[2] / "model"
 TIDL = "TIDLExecutionProvider"
 CPU = "CPUExecutionProvider"
+SINAMA_SN = 60  # hızlandırıcının ilk sonucu vermesi için tanınan süre
 
 
 def ortadan_kirp(bgr: np.ndarray, oran: float) -> np.ndarray:
@@ -36,6 +40,27 @@ def ortadan_kirp(bgr: np.ndarray, oran: float) -> np.ndarray:
     yeni = int(round(w / oran))
     y0 = (h - yeni) // 2
     return bgr[y0:y0 + yeni]
+
+
+def tidl_yanit_veriyor(model_dizini: Path, artifacts: str, sure: float = SINAMA_SN) -> bool:
+    """Ayrı süreçte TIDL oturumu açıp tek çıkarım yapar; sure içinde sonuç gelmezse False.
+
+    Kartta oturum açılıp ilk çıkarımın hiç dönmediği görüldü. Takılan çağrı aynı süreçten
+    kesilemediği için deneme, öldürülebilen ayrı bir süreçte yapılır.
+    shortcut: yalnız başlangıçtaki takılmayı yakalar, çıkarım ortasında takılma görülürse genişletin.
+    """
+    kod = ("import sys; from afla_t3.siniflandirici import TIDL, Siniflandirici as S; "
+           "m = S(sys.argv[1], artifacts=sys.argv[2], sina=False); m.isin(1); "
+           "sys.stdout.flush(); import os; os._exit(0 if m.saglayici == TIDL else 1)")
+    yol = os.pathsep.join(filter(None, [str(Path(__file__).resolve().parents[1]), os.environ.get("PYTHONPATH")]))
+    surec = subprocess.Popen([sys.executable, "-c", kod, str(model_dizini), artifacts],
+                             env={**os.environ, "PYTHONPATH": yol},
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    try:
+        return surec.wait(timeout=sure) == 0
+    except subprocess.TimeoutExpired:
+        surec.kill()  # wait() yok: sürücüde bekleyen süreç hemen ölmeyebilir
+        return False
 
 
 @dataclass
@@ -53,7 +78,7 @@ class Tahmin:
 
 class Siniflandirici:
     def __init__(self, model_dizini: Path = MODEL_DIZINI, hizlandirici: bool = True,
-                 log=print, artifacts: str = "artifacts") -> None:
+                 log=print, artifacts: str = "artifacts", sina: bool = True) -> None:
         import onnxruntime as ort  # kartta TI'ın derlemesi (t3-onnxruntime)
 
         model_dizini = Path(model_dizini)
@@ -80,6 +105,8 @@ class Siniflandirici:
                 log(f"UYARI: {TIDL} yok (mevcut: {mevcut}); CPU kullanılacak")
             elif not (artifacts / "allowedNode.txt").is_file():
                 log(f"UYARI: {artifacts} içinde TIDL dosyaları yok; CPU kullanılacak")
+            elif sina and not tidl_yanit_veriyor(model_dizini, artifacts.name):
+                log("UYARI: hızlandırıcı deneme çıkarımına yanıt vermedi; CPU kullanılacak")
             else:
                 secenekler = {"artifacts_folder": str(artifacts), "platform": "J7",
                               "version": "7.2", "debug_level": 0}
