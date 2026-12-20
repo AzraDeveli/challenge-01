@@ -82,15 +82,15 @@ başına tahminler `tahminler.csv`'dedir.
 ## Model
 
 - **Mimari:** YOLO26n (Ultralytics, 2,39 M parametre). Girdi 640×480 RGB (karenin ortasından 4:3). Model inciri bulur ve iki sınıfa skor verir; "şüpheli olasılığı" = şüpheli skoru / (şüpheli + temiz skoru). İncir bulunamazsa değerlendirmede güvenli taraf seçilir (şüpheli), demoda "INCIR YOK" yazılır.
-- **Model biçimi:** ONNX (opset 11, sabit 1×3×480×640 girdi, 3 ham çıktı) + TIDL artifacts: `model/artifacts/` (derleme sürüyor, eklenecek; o zamana kadar uygulama aynı ONNX modelini CPU'da çalıştırır).
-- **Model dosyaları:** [`model/afla_yolo26n.onnx`](model/afla_yolo26n.onnx), [`model/afla_yolo26n.pt`](model/afla_yolo26n.pt) (PyTorch ağırlıkları), [`model/model_bilgi.json`](model/model_bilgi.json).
+- **Model biçimi:** ONNX (opset 11, sabit 1×3×480×640 girdi, 3 ham çıktı) + TIDL artifacts: `model/artifacts/` (8 bit); bulunamazsa uygulama aynı ONNX modelini CPU'da çalıştırır.
+- **Model dosyaları:** [`model/afla_yolo26n.onnx`](model/afla_yolo26n.onnx), [`model/afla_yolo26n.pt`](model/afla_yolo26n.pt) (PyTorch ağırlıkları), [`model/artifacts/`](model/artifacts), [`model/tidl_derleme.json`](model/tidl_derleme.json) (derleme özeti), [`model/model_bilgi.json`](model/model_bilgi.json).
 - **Görev türü:** İkili sınıflandırma: `temiz`, `supheli`. Etiket **incir başınadır**: "şüpheli" = bize aflatoksinli grupta verilen incir, "temiz" = temiz grupta verilen incir. Bu ayrım incir başına laboratuvar ölçümü değildir.
 - **Başarım metriği ve gerekçesi:** **F2 skoru (pozitif sınıf: şüpheli).** İki hata türünün bedeli eşit değildir: kaçırılan bir aflatoksinli incir (yanlış negatif) tüketiciye ve ihracat partisine ulaşır ve partinin tamamının reddine yol açabilir; yanlışlıkla şüpheli ayrılan temiz bir incir (yanlış pozitif) yalnızca ikinci kontrole gider. F2, duyarlılığa (yakalama oranı) kesinlikten 4 kat fazla ağırlık verir ama her inciri "şüpheli" demeyi de cezalandırır; düz doğruluk ise sınıflar dengesiz olduğunda (çoğu incir temizdir) yanıltıcıdır. Karar eşiği doğrulama kümesinde F2'yi en yükseltecek şekilde seçilir. Ek olarak duyarlılık, yanlış ret oranı, kesinlik, F1, dengeli doğruluk ve ROC AUC raporlanır.
 - **Eğitim verisi:** Takımın çektiği **gerçek** UV videolarından seçilmiş 1280×720 kareler; sentetik görüntü kullanılmadı. 31 incir: eğitim 200 fotoğraf (25 incir), doğrulama 48 fotoğraf (6 incir). Her incirin üst ve alt yüzünden 4'er kare, incir başına bir kutu. Veri paylaşılmamıştır, takımın kendi verisidir.
 - **Test verisi:** `test-seti/` T3 sınıflandırma biçimindedir: 64 gerçek fotoğraf, 8 incir (4 temiz, 4 şüpheli). Ayrım **incir başınadır**; bu incirlerin hiçbir karesi eğitimde, doğrulamada ya da TIDL kalibrasyonunda kullanılmadı. Dosya adı `gercek_<sınıf>_<incir>_<yüz>_<kare>` biçimindedir. Lekesi temiz gruba uymayan bir incir (T16) bütün kümelerden çıkarıldı.
 - **Eğitim süreci:** COCO ön eğitimli `yolo26n.pt`, 150 epoch, 640 piksel, batch 16, RTX 4050. Sınıf bilgisi renkte olduğu için ton artırması çok düşük (0,005); aflatoksinli çekimlerin zemini daha koyu olduğundan parlaklık artırması yüksek (0,6); 180° döndürme ve çevirme. En iyi epoch doğrulama kümesinde seçildi; karar eşiği 0,5'te bırakıldı, test setine göre ayarlanmadı. Betikler: [`training/`](training).
 - **Model neden değişti:** Önceki sürüm yalnızca sentetik görüntüyle eğitilmiş bir MobileNetV2 idi; gerçek fotoğraflarda her inciri "şüpheli" buldu. Aynı MobileNetV2'yi gerçek fotoğraflarla yeniden eğittiğimizde test skoru iyi göründü, ama incir görüntüden silindiğinde de 64 fotoğrafın 60'ında aynı cevabı verdi: inciri değil zemini öğrenmişti. YOLO26n aynı sınamada, incir silinince 64 fotoğrafın 48'inde hiç incir bulmadı. Zeminler iki sınıf arasında değiştirilince 32 şüpheli fotoğrafın 32'sini yine yakaladı, 32 temiz fotoğrafın 19'unu doğru bildi ([`training/zemin_sinamasi.py`](training/zemin_sinamasi.py)). Eski betikler [`training/onceki_mobilenetv2/`](training/onceki_mobilenetv2) altındadır.
-- **Hızlandırıcıya derleme:** TI edgeai-tidl-tools **11_00_06_00** (AM67A), eğitim kümesinden 20 kalibrasyon görüntüsü, 3 yineleme, `accuracy_level=1`. TIDL'in desteklemediği 5×5 MaxPool, birebir aynı sonucu veren iki 3×3 MaxPool ile değiştirildi. Derlenmiş dosyalar ve nicemleme kaybı derleme bitince eklenecek. Betikler: [`training/disa_aktar.py`](training/disa_aktar.py), [`training/tidl_derle.py`](training/tidl_derle.py).
+- **Hızlandırıcıya derleme:** TI edgeai-tidl-tools **11_00_06_00** (AM67A), eğitim kümesinden 20 kalibrasyon görüntüsü, 3 yineleme, `accuracy_level=1`. TIDL'in desteklemediği 5×5 MaxPool, birebir aynı sonucu veren iki 3×3 MaxPool ile değiştirildi. Ağ **8 bite** nicemlendi; x86 üzerindeki TIDL öykünmesinde 64 test fotoğrafının 63'ünde float modelle aynı kararı verdi (olasılık farkı ort. 0,012). Betikler: [`training/disa_aktar.py`](training/disa_aktar.py), [`training/tidl_derle.py`](training/tidl_derle.py).
 - **Hızlandırıcıda / CPU'da çalışan kısım:** Derleyici ONNX Runtime grafındaki 363 düğümün 363'ünü tek bir TIDL alt grafında C7x DSP + MMA'ya ayırdı. CPU'da (Cortex-A53) görüntünün okunması, kırpma ve küçültme, 0–1 ölçekleme ve üç ham çıktıdan en güçlü tespitin seçilmesi kalır.
 - **Hazır model kullanıldıysa:** Başlangıç ağırlıkları Ultralytics YOLO26n (COCO), **AGPL-3.0**. Takım verisiyle ince ayarlandı.
 
@@ -99,15 +99,17 @@ başına tahminler `tahminler.csv`'dedir.
 **Kart sonuçları henüz ölçülmedi.** `sudo python3 olcum/calistir.py --takim afla` uzak O1 kartında çalıştırılınca
 F2, FPS ve gecikme buraya yazılacak.
 
-Kart öncesi doğrulama (PC, `degerlendir.sh`'ın çağırdığı `src/degerlendir.py`, 64 gerçek test fotoğrafı):
+Kart öncesi doğrulama (PC, 64 gerçek test fotoğrafı):
 
-| | Float model (PC, CPU) |
-|---|---|
-| F2 (şüpheli) | 0,941 |
-| Duyarlılık | 1,00 (32/32) |
-| Yanlış ret | %31 (10/32) |
-| Doğruluk | %84 (54/64) |
-| ROC AUC | 0,984 |
+| | Float model (CPU) | 8 bit TIDL (x86 öykünmesi) |
+|---|---|---|
+| F2 (şüpheli) | 0,941 | 0,947 |
+| Duyarlılık | 1,00 (32/32) | 1,00 (32/32) |
+| Yanlış ret | %31 (10/32) | %28 (9/32) |
+| Doğruluk | %84 (54/64) | %86 (55/64) |
+| ROC AUC | 0,984 | 0,977 |
+
+Öykünmedeki süreler kartı temsil etmez; FPS ve gecikme kartta ölçülecek.
 
 Demo videosundaki aynı 8 incirde (kare çoğunluğuyla, float model) 4 şüphelinin 4'ü yakalandı, 4 temizin 3'ü temiz
 bulundu; yanlış alarm T15'tir.
