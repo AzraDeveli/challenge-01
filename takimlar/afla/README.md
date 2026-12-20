@@ -142,6 +142,10 @@ Kart öncesi doğrulama (PC, 64 gerçek test fotoğrafı):
 | Doğruluk | %84 (54/64) | %86 (55/64) |
 | ROC AUC | 0,984 | 0,977 |
 
+![Modelin UV karelerindeki kararları: kırmızı aflatoksinli, yeşil temiz, sayı modelin olasılığı](docs/incir_kolaj_yatay.jpg)
+
+*UV fener altında çekilmiş 78 incir karesi ve modelin kararları: kırmızı kutu aflatoksinli, yeşil kutu temiz; sayı modelin o sınıf için verdiği olasılıktır.*
+
 Demo videosundaki aynı 8 incirde (kare çoğunluğuyla, float model) 4 şüphelinin 4'ü yakalandı, 4 temizin 3'ü temiz
 bulundu; yanlış alarm T15'tir.
 
