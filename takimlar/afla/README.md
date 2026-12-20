@@ -150,7 +150,7 @@ göstergedir. Yanlış alarmların çoğu tek bir temiz incirden (T15) gelir. B�
 
 ## Demo videosu
 
-**Video:** https://youtu.be/Ji0i5dInjfA
+**Video:** https://youtu.be/KWdipC9UWx0
 
 Video, uzak T3 Gemstone O1 kartında (o1-03) CPU ile çalışan `src/demo.py`'nin kesintisiz ekran kaydıdır; görüntü kartın
 uzak masaüstündeki tarayıcıda (`--http 8080`) izlenmiştir. Girdi [`demo/test_videosu.mp4`](demo/test_videosu.mp4):
