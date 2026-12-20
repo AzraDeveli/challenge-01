@@ -13,6 +13,14 @@ olarak sınıflandıran, T3 Gemstone O1'in TIDL hızlandırıcısı için derlen
 
 **Proje tanıtım videosu:** https://youtu.be/KWdipC9UWx0
 
+<p align="center">
+  <a href="https://youtu.be/KWdipC9UWx0"><img src="https://img.youtube.com/vi/KWdipC9UWx0/hqdefault.jpg" alt="AFLA proje tanıtım videosu" width="60%"></a>
+</p>
+
+![Modelin UV karelerindeki kararları: kırmızı aflatoksinli, yeşil temiz, sayı modelin olasılığı](docs/incir_kolaj_yatay.jpg)
+
+*UV fener altında çekilmiş 78 incir karesi ve modelin kararları: kırmızı kutu aflatoksinli, yeşil kutu temiz; sayı modelin o sınıf için verdiği olasılıktır.*
+
 ## Problem ve kullanım senaryosu
 
 Aflatoksin, *Aspergillus* küflerinin ürettiği, kanserojen bir toksindir ve kuru incir ihracatında
@@ -144,10 +152,6 @@ Kart öncesi doğrulama (PC, 64 gerçek test fotoğrafı):
 | Yanlış ret | %31 (10/32) | %28 (9/32) |
 | Doğruluk | %84 (54/64) | %86 (55/64) |
 | ROC AUC | 0,984 | 0,977 |
-
-![Modelin UV karelerindeki kararları: kırmızı aflatoksinli, yeşil temiz, sayı modelin olasılığı](docs/incir_kolaj_yatay.jpg)
-
-*UV fener altında çekilmiş 78 incir karesi ve modelin kararları: kırmızı kutu aflatoksinli, yeşil kutu temiz; sayı modelin o sınıf için verdiği olasılıktır.*
 
 Demo videosundaki aynı 8 incirde (kare çoğunluğuyla, float model) 4 şüphelinin 4'ü yakalandı, 4 temizin 3'ü temiz
 bulundu; yanlış alarm T15'tir.
